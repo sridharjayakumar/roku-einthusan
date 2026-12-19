@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="CompactPoster" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContentChanged" />
+    </interface>
+
+    <script type="text/brightscript" uri="CompactPoster.brs" />
+
+    <children>
+        <Poster
+            id="posterImage"
+            width="170"
+            height="240"
+            translation="[5, 0]"
+            loadDisplayMode="scaleToZoom" />
+        <Label
+            id="titleLabel"
+            translation="[5, 245]"
+            width="170"
+            font="font:SmallestSystemFont"
+            color="#E2E2E6"
+            horizAlign="center"
+            maxLines="2" />
+    </children>
+</component>

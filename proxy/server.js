@@ -69,6 +69,16 @@ app.get('/catalog/:lang', async (req, res) => {
   }
 });
 
+app.get('/recent/:lang', async (req, res) => {
+  const token = getToken(req);
+  try {
+    const movies = await scraper.getRecent(req.params.lang, token);
+    res.json({ movies });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/search', async (req, res) => {
   const { lang, q } = req.query;
   const token = getToken(req);
@@ -253,6 +263,36 @@ app.get('/debug/catalog/:lang', async (req, res) => {
     }
 
     res.json(results);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/debug/browse-html/:lang', async (req, res) => {
+  const token = getToken(req);
+  try {
+    const { client } = auth.getClientForToken(token);
+    const cheerio = require('cheerio');
+    const response = await client.get(`/movie/browse/?lang=${req.params.lang}`);
+    const $ = cheerio.load(response.data);
+
+    res.json({
+      featured: ($('#UIFeaturedFilms').html() || '').substring(0, 3000),
+      showcased: ($('#UIShowcasedFilms').html() || '').substring(0, 3000),
+      movieFinder: ($('#UIMovieFinder').html() || '').substring(0, 3000),
+      pgBrowser: ($('#PGMovieBrowser').html() || '').substring(0, 3000),
+      movieLinks: $('a[href*="/movie/watch/"]').map((i, el) => ({
+        href: $(el).attr('href'),
+        text: $(el).text().trim().substring(0, 60),
+      })).get().slice(0, 20),
+      scriptSnippets: $('script').map((i, el) => {
+        const text = $(el).html() || '';
+        if (text.includes('movie') || text.includes('Movie') || text.includes('film') || text.includes('Film')) {
+          return text.substring(0, 500);
+        }
+        return null;
+      }).get().filter(Boolean),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

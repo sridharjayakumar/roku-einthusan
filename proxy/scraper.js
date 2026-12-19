@@ -121,4 +121,80 @@ async function getMeta(id, token) {
   return meta;
 }
 
-module.exports = { getCatalog, search, getMeta, LANGUAGES };
+function parseBrowsePage($) {
+  const movies = [];
+  const seen = new Set();
+
+  // Featured films: each .tabview inside #UIFeaturedFilms is one movie
+  $('#UIFeaturedFilms .tabview').each((i, el) => {
+    const $view = $(el);
+    const titleEl = $view.find('a.title');
+    const href = titleEl.attr('href') || '';
+    const idMatch = href.match(/\/movie\/watch\/([^/?]+)/);
+    if (!idMatch) return;
+
+    const id = idMatch[1];
+    if (seen.has(id)) return;
+    seen.add(id);
+
+    const title = titleEl.find('h2').text().trim() || titleEl.text().trim();
+    const poster = $view.find('.block1 a img').attr('src') || '';
+    const year = $view.find('.info p').first().contents().first().text().trim();
+
+    if (title) {
+      movies.push({ id, title, poster: fixPosterUrl(poster), year });
+    }
+  });
+
+  // Showcased films: li elements inside #UIShowcasedFilms tabs
+  $('#UIShowcasedFilms .tabview ul li').each((i, el) => {
+    const $li = $(el);
+    const titleEl = $li.find('a.title');
+    const imgLink = $li.find('a[href*="/movie/watch/"]').first();
+    const href = titleEl.attr('href') || imgLink.attr('href') || '';
+    const idMatch = href.match(/\/movie\/watch\/([^/?]+)/);
+    if (!idMatch) return;
+
+    const id = idMatch[1];
+    if (seen.has(id)) return;
+    seen.add(id);
+
+    const title = titleEl.text().trim();
+    const poster = $li.find('a img').attr('src') || '';
+
+    if (title) {
+      movies.push({ id, title, poster: fixPosterUrl(poster), year: '' });
+    }
+  });
+
+  return movies;
+}
+
+async function getRecent(lang, token) {
+  if (!LANGUAGES.includes(lang.toLowerCase())) {
+    throw new Error(`Unsupported language: ${lang}`);
+  }
+
+  const cacheKey = `recent_${lang}`;
+  const cached = catalogCache.get(cacheKey);
+  if (cached) return cached;
+
+  const { client } = auth.getClientForToken(token);
+  let movies = [];
+
+  try {
+    const response = await client.get(`/movie/browse/?lang=${lang}`);
+    const $ = cheerio.load(response.data);
+    movies = parseBrowsePage($);
+  } catch (err) {
+    // browse page failed
+  }
+
+  movies = movies.slice(0, 12);
+  if (movies.length > 0) {
+    catalogCache.set(cacheKey, movies);
+  }
+  return movies;
+}
+
+module.exports = { getCatalog, getRecent, search, getMeta, LANGUAGES };
